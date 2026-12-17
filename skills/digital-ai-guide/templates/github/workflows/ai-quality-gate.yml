@@ -1,0 +1,84 @@
+# AI生成コードを含む変更を機械的に確かめる品質ゲート（DS-930 2.3.6）
+# 順序：Lint → SAST → シークレットスキャン → 依存関係脆弱性スキャン → テスト＋カバレッジ → SBOM
+#
+# ★導入時に必ずやること
+#  1. 外部アクションは「コミットSHA」で固定する（CICD-SEC-8。@v4 等のタグは書き換えられ得る）。
+#     各 uses: の行の @タグ を、そのタグが指すコミットSHAに置き換え、末尾にコメントでタグ名を残す。
+#     例）uses: actions/checkout@<40桁のSHA>  # v4.x.x
+#  2. [TODO] の行を、プロジェクトの言語・コマンドに合わせて書き換える（AGENTS.md の「構成・コマンド」と揃える）。
+#  3. ブランチ保護で、このワークフローの成功を main へのマージ条件にする。
+#  4. デプロイ用のジョブはここに入れない。全チェック成功後に、人の承認を経た別ワークフローで行う。
+
+name: ai-quality-gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read   # ジョブに必要な最小権限だけ（CICD-SEC-5）
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4  # TODO: SHA固定
+        with:
+          fetch-depth: 0  # シークレットスキャンで履歴を見るため
+
+      # --- 実行環境 [TODO: 言語に合わせて選ぶ] ---
+      - uses: actions/setup-node@v4  # TODO: SHA固定（Node.js の場合）
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5  # TODO: SHA固定（Python の場合）
+        with:
+          python-version: '3.12'
+
+      - name: 依存関係の導入
+        run: |
+          # [TODO] lockファイルどおりに入れる（CICD-SEC-3）
+          if [ -f package-lock.json ]; then npm ci; fi
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: 1. Lint
+        run: |
+          # [TODO] 例：npm run lint ／ ruff check .
+          if [ -f package.json ]; then npm run lint --if-present; fi
+          if ls *.py >/dev/null 2>&1 || [ -d src ]; then pip install ruff && ruff check . || exit 1; fi
+
+      - name: 2. SAST（Semgrep）
+        run: |
+          pip install semgrep
+          semgrep scan --config auto --error --metrics off
+
+      - name: 3. シークレットスキャン（gitleaks）
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source=/repo --redact --exit-code 1
+          # TODO: イメージもタグでなくダイジェスト（@sha256:...）で固定する
+
+      - name: 4. 依存関係の脆弱性スキャン（Trivy）
+        uses: aquasecurity/trivy-action@0.28.0  # TODO: SHA固定
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: 5. テスト＋カバレッジ
+        run: |
+          # [TODO] 例：npm test -- --coverage ／ pytest --cov=src --cov-branch --cov-fail-under=80
+          if [ -f package.json ]; then npm test --if-present; fi
+          if [ -d tests ]; then pip install pytest pytest-cov && pytest --cov --cov-branch --cov-fail-under=80; fi
+
+      - name: 6. SBOM（CycloneDX）を生成
+        uses: anchore/sbom-action@v0  # TODO: SHA固定
+        with:
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: true
+
+  # AIを用いたスキャン（ルールで見つけにくい弱点の組合せ等）を使える場合は、ここにジョブを追加し、
+  # 結果を承認者も見られるようにする（DS-930 2.3.6④）。採否は人間が判断する。

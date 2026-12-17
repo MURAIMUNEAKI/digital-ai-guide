@@ -1,0 +1,16 @@
+{
+  "name": "digital-ai-guide",
+  "owner": {
+    "name": "MURAIMUNEAKI"
+  },
+  "metadata": {
+    "description": "デジタル庁「AI駆動開発実践ガイドブック」(DS-930) 準拠のAI駆動開発スキル"
+  },
+  "plugins": [
+    {
+      "name": "digital-ai-guide",
+      "source": "./",
+      "description": "「デジタル庁基準のスキルで開発して」で、DS-930 の基準（調査→計画→合意→実装→検証、テスト先行、停止ルール、権限・サンドボックス、CI品質ゲート、AI利用ログ、チェックリスト）に沿って開発する"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "digital-ai-guide",
+  "version": "1.0.0",
+  "description": "デジタル庁「AI駆動開発実践ガイドブック」(DS-930 2026年12月17日 第1.0版) の基準でAI駆動開発を進めるスキル",
+  "author": {
+    "name": "MURAIMUNEAKI"
+  },
+  "repository": "https://github.com/MURAIMUNEAKI/digital-ai-guide",
+  "keywords": ["digital-agency", "ds-930", "ai-driven-development", "government", "japanese"]
+}
